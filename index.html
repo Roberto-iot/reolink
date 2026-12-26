@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reolink ESP-01S</title><script src="https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js"></script><style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 14px;background:#eef3fa;color:#1c2a40}
+main{max-width:520px;margin:auto;background:#fff;border-radius:20px;padding:22px;box-shadow:0 8px 30px #152d4b18}
+h1{font-size:1.45rem;margin:0 0 6px}
+.sub{color:#64748b;margin:0 0 20px;font-size:.92rem}
+.box{background:#f0f4fa;border-radius:13px;padding:16px;margin:12px 0}
+.line{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.value{font-size:1.12rem;font-weight:750}
+.pill{display:inline-block;border-radius:99px;padding:5px 10px;font-size:.82rem;font-weight:700;background:#e2e8f0;color:#334155}
+.good{background:#dcfce7;color:#166534}.bad{background:#fee2e2;color:#991b1b}
+.on{color:#087443}.off{color:#526173}
+button{font:inherit;border:0;border-radius:11px;padding:13px 10px;background:#1761d6;color:#fff;cursor:pointer;min-height:48px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button.sel{background:#123f91;outline:3px solid #a8c7ff}
+input{display:block;width:100%;padding:12px;margin:7px 0 12px;border:1px solid #b8c5d6;border-radius:9px;font:inherit;background:transparent;color:inherit}
+label{font-size:.9rem;font-weight:650}
+#msg{min-height:1.5em;font-size:.9rem;color:#526173}
+details{margin-top:18px}
+small{color:#64748b;line-height:1.5}
+@media(prefers-color-scheme:dark){
+ body{background:#101927;color:#eaf0f8}
+ main{background:#1e2b3e}
+ .box{background:#293b52}
+ input{border-color:#52657e}
+ .sub,small,#msg{color:#bdc9d8}
+ .pill{background:#394b62;color:#eaf0f8}
+ .good{background:#14532d;color:#dcfce7}
+ .bad{background:#7f1d1d;color:#fee2e2}
+}
+
+h2{font-size:1.04rem;margin:20px 0 10px}
+.sunrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.sunrow small{display:block;margin-bottom:4px}
+.sunrow strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.modes{display:grid;gap:8px}
+.modes button,.controls button{background:transparent;color:inherit;border:2px solid #aebdd4}
+.modes button.sel,.controls button.sel{background:#1761d6;color:white;border-color:#1761d6;outline:none}
+button:focus-visible{outline:3px solid #e5a323;outline-offset:2px}
+.value{text-align:right}
+@media(prefers-color-scheme:dark){.on{color:#86efac}.off{color:#cbd5e1}.modes button,.controls button{border-color:#52657e}}
+
+.bypass-controls{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 7px}
+.loginfo{margin:0 0 10px;font-size:.95rem;color:inherit}
+.eventi{list-style:none;padding:0;margin:0 0 12px;max-height:300px;overflow:auto}
+.eventi li{padding:10px 0;border-top:1px solid #aebdd4;font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px}
+.eventi li span{font-size:.85rem;color:inherit}
+</style></head><body>
+<main>
+<h1>Reolink + ESP-01S</h1>
+<p class="sub">Milano · Controllo remoto · MQTTY.com</p>
+<div class="box line"><strong>Connessione</strong><span id="conn" class="pill bad">In attesa</span></div>
+<div class="box line"><span>Luce GPIO2</span><strong id="led" class="value">—</strong></div>
+<div class="box line"><span>Persona rilevata</span><strong id="persona" class="value">—</strong></div>
+<div class="box line"><span>Tempo rimanente</span><strong id="restanti" class="value">—</strong></div>
+<div class="box">
+  <div class="line"><strong>Fascia oraria</strong><span id="fascia" class="pill">—</span></div>
+  <div class="sunrow" style="margin-top:14px">
+    <div><small>Ora ultimo stato</small><strong id="ora">—</strong></div>
+    <div><small>Alba</small><strong id="alba">—</strong></div>
+    <div><small>Tramonto</small><strong id="tramonto">—</strong></div>
+  </div>
+</div>
+<h2>Modalità funzionamento</h2>
+<div class="modes">
+  <button type="button" data-cmd="AUTO" aria-pressed="false" disabled>Automatico</button>
+  <button type="button" data-cmd="ON" aria-pressed="false" disabled>Forza accensione</button>
+  <button type="button" data-cmd="OFF" aria-pressed="false" disabled>Forza spegnimento</button>
+</div>
+<p><small id="modo">Modalità non disponibile</small></p>
+<div class="box">
+  <div class="line"><strong>Accensione automatica</strong><span id="bypass" class="pill">—</span></div>
+  <div class="controls bypass-controls">
+    <button type="button" data-cmd="BYPASS_OFF" aria-pressed="false" disabled>Solo notte</button>
+    <button type="button" data-cmd="BYPASS_ON" aria-pressed="false" disabled>Giorno e notte</button>
+  </div>
+  <small>Agisce in modalità automatica. ON e OFF manuali hanno sempre la precedenza.</small>
+</div>
+<h2>Durata accensione automatica</h2>
+<div class="controls">
+  <button type="button" data-cmd="1" aria-pressed="false" disabled>1 minuto</button>
+  <button type="button" data-cmd="2" aria-pressed="false" disabled>2 minuti</button>
+  <button type="button" data-cmd="3" aria-pressed="false" disabled>3 minuti</button>
+</div>
+<p id="msg" aria-live="polite">In attesa di dati…</p>
+<h2>Registro rilevamenti persona</h2>
+<div class="box">
+  <p id="loginfo" class="loginfo">In attesa del registro…</p>
+  <ol id="eventi" class="eventi"></ol>
+  <small>Ultimi 20 inizi di rilevamento, ora italiana. Il registro si azzera al riavvio.</small>
+</div>
+<div class="box line"><span>Wi-Fi ESP</span><strong id="wifi">—</strong></div>
+<details open id="config">
+  <summary><strong>Configurazione MQTTY</strong></summary>
+  <p><small>Usa una credenziale MQTTY dedicata all'iPhone, autorizzata alla lettura e scrittura del prefisso casa/reolink. La password non viene salvata dalla pagina.</small></p>
+  <label for="host">Broker MQTTY</label>
+  <input id="host" value="broker.mqtty.com" readonly>
+  <label for="user">Username MQTT</label>
+  <input id="user" autocomplete="username" autocapitalize="none" placeholder="Username della credenziale MQTTY">
+  <label for="pass">Password MQTT</label>
+  <input id="pass" type="password" autocomplete="current-password">
+  <button type="button" id="connect">Connetti</button>
+  <button type="button" id="disconnect" style="background:#64748b">Disconnetti</button>
+</details>
+<p><small>ON e OFF restano attivi fino a un'altra modalità o al riavvio. Dopo un riavvio: automatico notturno, 1 minuto, registro vuoto.</small></p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const pulsanti=Array.from(document.querySelectorAll("[data-cmd]"));
+const modi={AUTO:"Automatico",ON:"Accensione forzata",OFF:"Spegnimento forzato"};
+// Registro locale/remote: rendering sicuro, epoch UTC in Europe/Rome.
+let revisioneLogVista=null;
+const fmtData=new Intl.DateTimeFormat("it-IT",{timeZone:"Europe/Rome",day:"2-digit",month:"2-digit",year:"numeric"});
+const fmtOra=new Intl.DateTimeFormat("it-IT",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+function pulisciLog(){
+  revisioneLogVista=null;
+  $("eventi").replaceChildren();
+  $("loginfo").textContent="In attesa del registro…";
+}
+function mostraLog(d){
+  if(!d || !Number.isInteger(d.revLog) || d.revLog<0 ||
+     !Number.isInteger(d.senzaOra) || d.senzaOra<0 ||
+     !Array.isArray(d.eventi) || d.eventi.length>20 ||
+     d.eventi.some(t=>!Number.isInteger(t)||t<1700000000||t>4294967295)) return false;
+  const righe=d.eventi.map(t=>{
+    const li=document.createElement("li"), giorno=document.createElement("strong"), ora=document.createElement("span");
+    giorno.textContent=fmtData.format(new Date(t*1000));
+    ora.textContent=fmtOra.format(new Date(t*1000));
+    li.append(giorno,ora);return li;
+  });
+  $("eventi").replaceChildren(...righe);
+  $("loginfo").textContent=(righe.length?righe.length+" rilevamenti registrati":"Nessun rilevamento registrato")+
+    (d.senzaOra?" · "+d.senzaOra+" senza data/ora NTP":"");
+  revisioneLogVista=d.revLog;
+  return true;
+}
+
+function connesso(ok,label){
+  $("conn").textContent=label;
+  $("conn").className="pill "+(ok?"good":"bad");
+}
+function abilita(ok){pulsanti.forEach(b=>b.disabled=!ok)}
+function pulisci(){
+  for(const id of ["led","persona","restanti","fascia","ora","alba","tramonto","wifi","mqtt","bypass"])
+    if($(id)) $(id).textContent="—";
+  $("led").className="value";
+  $("modo").textContent="Modalità non disponibile";
+  pulisciLog();
+  pulsanti.forEach(b=>{b.classList.remove("sel");b.setAttribute("aria-pressed","false")});
+  abilita(false);
+}
+function valido(d){
+  return d && d.online!==false && typeof d.led==="boolean" &&
+    [-1,0,1].includes(d.persona) && Number.isFinite(d.restanti) &&
+    [1,2,3].includes(d.minuti) && typeof d.bypass==="boolean" && Number.isInteger(d.revLog) && Object.prototype.hasOwnProperty.call(modi,d.modo);
+}
+function orario(v){return typeof v==="string" && /^\d{2}:\d{2}$/.test(v)?v:"—"}
+function mostra(d){
+  $("led").textContent=d.led?"ACCESA":"SPENTA";
+  $("led").className="value "+(d.led?"on":"off");
+  $("persona").textContent=d.persona===-1?"Non disponibile":d.persona===1?"SÌ":"NO";
+  $("restanti").textContent=d.modo==="ON"?"Senza limite":d.modo==="OFF"?"—":Math.max(0,d.restanti)+" s";
+  $("fascia").textContent=!d.oraValida?"Ora non disponibile":d.notte?"Notte":"Giorno";
+  for(const id of ["ora","alba","tramonto"]) $(id).textContent=d.oraValida?orario(d[id]):"—";
+  if($("wifi")) $("wifi").textContent=d.wifi?"Connesso":"Disconnesso";
+  if($("mqtt")) $("mqtt").textContent=d.mqtt?"Connesso":"Disconnesso";
+  $("bypass").textContent=d.bypass?"24 ore":"Solo notte";
+  $("modo").textContent=modi[d.modo]+(d.modo==="AUTO"?
+    (d.bypass?" · attivo giorno e notte":!d.oraValida?" · in attesa di NTP":d.notte?" · rilevamento attivo":" · luce automatica sospesa"):"");
+  pulsanti.forEach(b=>{
+    const v=b.dataset.cmd, sel=v===d.modo || v===String(d.minuti) || v===(d.bypass?"BYPASS_ON":"BYPASS_OFF");
+    b.classList.toggle("sel",sel);b.setAttribute("aria-pressed",String(sel));
+  });
+}
+
+const TOPIC_STATE="casa/reolink/stato", TOPIC_COMMAND="casa/reolink/comando", TOPIC_LOG="casa/reolink/log";
+const MAX_SILENZIO_MS=90000;
+let client=null, ultimoLive=0, inAttesa=null, scadenzaComando=0, ultimoStato=null, ultimoRichiesta=0, logPermesso=false;
+function richiediStato(c){
+  if(c && c===client && c.connected){
+    ultimoRichiesta=Date.now();
+    c.publish(TOPIC_COMMAND,"STATO",{qos:0,retain:false},err=>{
+      if(client===c && err) $("msg").textContent="Richiesta stato non riuscita.";
+    });
+  }
+}
+function resetStato(label){
+  ultimoLive=0;inAttesa=null;ultimoStato=null;pulisci();connesso(false,label);
+}
+function connetti(){
+  const host="broker.mqtty.com";
+  const username=$("user").value.trim(), password=$("pass").value;
+  if(!window.mqtt){$("msg").textContent="Libreria MQTT non disponibile. Ricarica la pagina.";return}
+  if(!username||!password){
+    $("msg").textContent="Inserisci username e password MQTTY.";return
+  }
+  if(client){const old=client;client=null;old.end(true)}
+  resetStato("Connessione…");
+  $("msg").textContent="Connessione a MQTTY.com…";
+  const c=mqtt.connect("wss://"+host+":8884/mqtt",{
+    username,password,clientId:"iphone_reolink_"+Math.random().toString(16).slice(2,12),
+    clean:true,protocolVersion:4,connectTimeout:12000,reconnectPeriod:3000,
+    keepalive:30,resubscribe:false,queueQoSZero:false
+  });
+  client=c;
+  function corrente(){return client===c}
+  c.on("connect",()=>{
+    if(!corrente())return;
+    resetStato("Broker online · attesa ESP");
+    $("msg").textContent="Collegato a MQTTY. Attendo un aggiornamento dell'ESP…";
+    c.subscribe([TOPIC_STATE,TOPIC_LOG],{qos:0},(err,granted)=>{
+      if(!corrente())return;
+      if(err || !granted || !granted.some(g=>g.topic===TOPIC_STATE&&g.qos!==128)){
+        resetStato("Sottoscrizione negata");$("msg").textContent="Controlla i permessi di lettura del topic.";
+      }else{
+        logPermesso=granted.some(g=>g.topic===TOPIC_LOG&&g.qos!==128);
+        if(!logPermesso)
+          $("loginfo").textContent="Permesso lettura registro mancante.";
+        richiediStato(c);
+      }
+    });
+  });
+  c.on("reconnect",()=>{if(corrente())resetStato("Riconnessione…")});
+  c.on("offline",()=>{if(corrente())resetStato("Offline")});
+  c.on("close",()=>{if(corrente())resetStato("Disconnesso")});
+  c.on("error",err=>{if(corrente())$("msg").textContent="Errore MQTT: "+err.message});
+  c.on("message",(topic,payload,packet)=>{
+    if(!corrente() || (topic!==TOPIC_STATE && topic!==TOPIC_LOG))return;
+    try{
+      const d=JSON.parse(payload.toString());
+      if(topic===TOPIC_LOG){
+        if(!packet || !packet.retain) mostraLog(d);
+        return;
+      }
+      if(d.online===false){resetStato("ESP offline");$("msg").textContent="ESP non raggiungibile.";return}
+      if(packet && packet.retain)return; // Il retained può essere uno stato vecchio.
+      if(!valido(d)){$("msg").textContent="Carica lo sketch aggiornato con registro e bypass.";return}
+      const primoAggiornamento=!ultimoLive;
+      ultimoLive=Date.now();ultimoStato=d;mostra(d);aggiornaTimer();connesso(true,"ESP online");
+      if(primoAggiornamento) $("config").open=false;
+      if(inAttesa!==null){
+        if(d.modo===inAttesa || String(d.minuti)===inAttesa || inAttesa===(d.bypass?"BYPASS_ON":"BYPASS_OFF")){
+          inAttesa=null;$("msg").textContent="Impostazione confermata dallo stato ESP.";
+        }
+      }else{$("msg").textContent="Stato aggiornato";}
+      abilita(inAttesa===null);
+    }catch(e){$("msg").textContent="Messaggio di stato non valido."}
+  });
+}
+function invia(cmd){
+  if(!client || !client.connected || !ultimoLive || Date.now()-ultimoLive>MAX_SILENZIO_MS || inAttesa!==null)return;
+  const c=client;
+  inAttesa=cmd;scadenzaComando=Date.now()+15000;abilita(false);
+  $("msg").textContent="Comando inviato; attendo conferma dall'ESP…";
+  c.publish(TOPIC_COMMAND,cmd,{qos:0,retain:false},err=>{
+    if(client!==c || !err)return;
+    inAttesa=null;$("msg").textContent="Invio fallito.";abilita(!!ultimoLive);
+  });
+}
+function aggiornaTimer(){
+  const d=ultimoStato;
+  if(!d || d.modo!=="AUTO" || !d.led)return;
+  // Rilevamenti AI ripetuti rinnovano il timer sul dispositivo, senza invii MQTT.
+  if(d.persona===1 && (d.notte===true || d.bypass===true)){
+    $("restanti").textContent="Timer rinnovato";
+    return;
+  }
+  const elapsed=Math.max(0,Math.floor((Date.now()-ultimoLive)/1000));
+  const sec=Math.max(0,Math.ceil(d.restanti)-elapsed);
+  // Solo il dispositivo conferma lo spegnimento effettivo.
+  $("restanti").textContent=sec>0?sec+" s":"0 s · attesa ESP";
+}
+function verifica(){
+  if(ultimoLive && Date.now()-ultimoLive>MAX_SILENZIO_MS){
+    resetStato(client&&client.connected?"ESP non aggiornato":"Disconnesso");
+    $("msg").textContent="Nessun dato recente. Attendo l'ESP…";return;
+  }
+  aggiornaTimer();
+  if(logPermesso && ultimoStato && revisioneLogVista!==ultimoStato.revLog &&
+     Date.now()-ultimoRichiesta>15000 && inAttesa===null){
+    $("loginfo").textContent="Registro in aggiornamento…";
+    richiediStato(client);
+  }
+  if(inAttesa!==null && Date.now()>=scadenzaComando){
+    inAttesa=null;abilita(!!ultimoLive);$("msg").textContent="Comando non confermato. Verifica e riprova.";
+  }
+}
+$("connect").addEventListener("click",connetti);
+$("disconnect").addEventListener("click",()=>{
+  if(client){const old=client;client=null;old.end(true)}
+  resetStato("Disconnesso");$("config").open=true;$("msg").textContent="Disconnesso manualmente.";
+});
+pulsanti.forEach(b=>b.addEventListener("click",()=>invia(b.dataset.cmd)));
+document.addEventListener("visibilitychange",()=>{
+  verifica();
+  if(document.visibilityState==="visible") richiediStato(client);
+});
+setInterval(verifica,1000);pulisci();
+</script></body></html>
