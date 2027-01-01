@@ -92,7 +92,7 @@ button:focus-visible{outline:3px solid #e5a323;outline-offset:2px}
 <div class="box">
   <p id="loginfo" class="loginfo">In attesa del registro…</p>
   <ol id="eventi" class="eventi"></ol>
-  <small>Ultimi 20 inizi di rilevamento, ora italiana. Il registro si azzera al riavvio.</small>
+  <small>Ultimi 20 inizi di rilevamento, ora italiana. Il registro viene conservato al riavvio se LittleFS è attivo.</small>
 </div>
 <div class="box line"><span>Wi-Fi ESP</span><strong id="wifi">—</strong></div>
 <details open id="config">
@@ -107,7 +107,7 @@ button:focus-visible{outline:3px solid #e5a323;outline-offset:2px}
   <button type="button" id="connect">Connetti</button>
   <button type="button" id="disconnect" style="background:#64748b">Disconnetti</button>
 </details>
-<p><small>ON e OFF restano attivi fino a un'altra modalità o al riavvio. Dopo un riavvio: automatico notturno, 1 minuto, registro vuoto.</small></p>
+<p><small>ON e OFF restano attivi fino a un'altra modalità o al riavvio. Dopo un riavvio: automatico notturno e 1 minuto; registro conservato se disponibile.</small></p>
 </main>
 <script>
 "use strict";
